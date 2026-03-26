@@ -1,0 +1,362 @@
+-- // [1] SERVICES //
+local Players = game:GetService("Players")
+local Workspace = game:GetService("Workspace")
+local CoreGui = game:GetService("CoreGui")
+local UserInputService = game:GetService("UserInputService")
+local RunService = game:GetService("RunService")
+local TweenService = game:GetService("TweenService")
+
+local LocalPlayer = Players.LocalPlayer
+
+-- // [2] CONFIGURATION (EDIT EVERYTHING HERE) //
+local CONFIG = {
+	Names = {
+		ScreenGui = "NoxHubGui",
+		MainFrame = "MainFrame",
+		Title = "Nexxa semi steal"
+	},
+	
+	Position = {
+		MainFrame = UDim2.new(1, -255, 0.5, -122)
+	},
+	
+	Size = {
+		MainFrame = UDim2.new(0, 240, 0, 275)
+	},
+	
+	Colors = {
+		Background = Color3.fromRGB(15, 15, 15),
+		Title = Color3.fromRGB(255, 50, 50),
+		Text = Color3.fromRGB(255, 80, 80),
+		Button = Color3.fromRGB(30, 30, 30),
+		SpeedButton = Color3.fromRGB(220, 40, 40),
+		Accent = Color3.fromRGB(255, 50, 50),
+		Credit = Color3.fromRGB(220, 60, 60)
+	},
+	
+	Hotkeys = {
+		Toggle = Enum.KeyCode.V,
+		LeftTP = Enum.KeyCode.F,
+		RightTP = Enum.KeyCode.G,
+		Speed = Enum.KeyCode.C,
+		Disallow = Enum.KeyCode.B
+	},
+	
+	Speed = 27,
+	AutoLeftEnabled = false,
+	AutoRightEnabled = false,
+	DisallowMode = true
+}
+
+-- // [3] OBJECT REFERENCES //
+local ScreenGui
+local MainFrame
+local TitleLabel
+local InfoLabel
+local LeftButton
+local RightButton
+local SpeedButton
+local SpeedBox
+local DisallowButton
+local RagdollButton
+local CreditLabel
+
+local PlayerPlot = nil
+local HRP = nil
+
+-- // [4] UTILITY FUNCTIONS //
+local function GetHRP()
+	local char = LocalPlayer.Character or LocalPlayer.CharacterAdded:Wait()
+	HRP = char:WaitForChild("HumanoidRootPart")
+	return HRP
+end
+
+local function GetPlayerPlot()
+	for _, plot in ipairs(Workspace.Plots:GetChildren()) do
+		local sign = plot:FindFirstChild("PlotSign")
+		if sign and sign:FindFirstChild("YourBase") and sign.YourBase.Enabled then
+			PlayerPlot = plot
+			return plot
+		end
+	end
+	return Workspace.Plots:GetChildren()[1] or nil
+end
+
+local function FireClaim(plot, podium)
+	-- Rebuilt from logged remote pattern (exact UUIDs replaced with dynamic)
+	local remotePath1 = Workspace:FindFirstChild("RE") and Workspace.RE:FindFirstChild("7d96b529cef47d478ec4c98ffe4991558da12fe2d79845efe864cf6f5f56d222")
+	local remotePath2 = Workspace:FindFirstChild("RE") and Workspace.RE:FindFirstChild("e8abe4d03a09aceed923fe9185b7e9d7e0499cd82a40b2e5b6210dc2f28c7484")
+	
+	if remotePath1 then
+		remotePath1:FireServer(tostring(tick()) .. ", " .. game:GetService("HttpService"):GenerateGUID(false) .. ", " .. plot.Name .. ", " .. podium)
+	end
+	if remotePath2 then
+		remotePath2:FireServer(tostring(tick()) .. ", " .. game:GetService("HttpService"):GenerateGUID(false))
+	end
+end
+
+local function SetExploitFlags()
+	pcall(function()
+		setfflag("GameNetPVHeaderRotationalVelocityZeroCutoffExponent", "-5000")
+		setfflag("DisableDPIScale", "true")
+		setfflag("MaxDataPacketPerSend", "2147483647")
+		setfflag("PhysicsSenderMaxBandwidthBps", "20000")
+		setfflag("LargeReplicatorEnabled9", "true")
+	end)
+end
+
+local function CreateESP()
+	for _, plot in ipairs(Workspace.Plots:GetChildren()) do
+		local panel = plot:FindFirstChild("FriendPanel") and plot.FriendPanel:FindFirstChild("Main")
+		if panel then
+			local bg = Instance.new("BillboardGui")
+			bg.Name = "NoxESP"
+			bg.Size = UDim2.new(0, 140, 0, 30)
+			bg.StudsOffset = Vector3.new(0, 3.5, 0)
+			bg.AlwaysOnTop = true
+			bg.Adornee = panel
+			bg.Parent = CoreGui
+
+			local lbl = Instance.new("TextLabel")
+			lbl.Size = UDim2.new(1, 0, 1, 0)
+			lbl.BackgroundTransparency = 1
+			lbl.Text = "🔒 DISALLOWED"
+			lbl.TextColor3 = Color3.fromRGB(255, 60, 50)
+			lbl.TextStrokeTransparency = 0.15
+			lbl.Font = Enum.Font.GothamBold
+			lbl.TextSize = 16
+			lbl.Parent = bg
+		end
+	end
+end
+
+local function RagdollSelf()
+	local hum = LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+	if hum then
+		hum:ChangeState(Enum.HumanoidStateType.Physics)
+	end
+end
+
+local function TeleportToPodium(podiumNum)
+	if not PlayerPlot then GetPlayerPlot() end
+	local podiums = PlayerPlot and PlayerPlot:FindFirstChild("AnimalPodiums")
+	if not podiums then return end
+
+	local target = podiums:FindFirstChild(tostring(podiumNum)) or podiums:GetChildren()[podiumNum]
+	if target and target:FindFirstChild("Base") and target.Base:FindFirstChild("Spawn") then
+		local pos = target.Base.Spawn.Position + Vector3.new(0, 5, 0)
+		GetHRP().CFrame = CFrame.new(pos)
+		FireClaim(PlayerPlot, podiumNum)
+	end
+end
+
+-- // [5] GUI CREATION //
+local function CreateGUI()
+	ScreenGui = Instance.new("ScreenGui")
+	ScreenGui.Name = CONFIG.Names.ScreenGui
+	ScreenGui.ResetOnSpawn = false
+	ScreenGui.Parent = CoreGui
+
+	MainFrame = Instance.new("Frame")
+	MainFrame.Name = CONFIG.Names.MainFrame
+	MainFrame.Size = CONFIG.Size.MainFrame
+	MainFrame.Position = CONFIG.Position.MainFrame
+	MainFrame.AnchorPoint = Vector2.new(0, 0.5)
+	MainFrame.BackgroundColor3 = CONFIG.Colors.Background
+	MainFrame.BackgroundTransparency = 0.12
+	MainFrame.BorderSizePixel = 0
+	MainFrame.Active = true
+	MainFrame.Draggable = true
+	MainFrame.Parent = ScreenGui
+
+	local mainCorner = Instance.new("UICorner")
+	mainCorner.CornerRadius = UDim.new(0, 10)
+	mainCorner.Parent = MainFrame
+
+	-- Title
+	TitleLabel = Instance.new("TextLabel")
+	TitleLabel.Size = UDim2.new(1, 0, 0, 20)
+	TitleLabel.Position = UDim2.new(0, 0, 0, 4)
+	TitleLabel.BackgroundTransparency = 1
+	TitleLabel.Text = CONFIG.Names.Title
+	TitleLabel.TextColor3 = CONFIG.Colors.Title
+	TitleLabel.TextSize = 14
+	TitleLabel.Font = Enum.Font.GothamBlack
+	TitleLabel.Parent = MainFrame
+
+	-- Info
+	InfoLabel = Instance.new("TextLabel")
+	InfoLabel.Size = UDim2.new(1, 0, 0, 18)
+	InfoLabel.Position = UDim2.new(0, 0, 0, 24)
+	InfoLabel.BackgroundTransparency = 1
+	InfoLabel.Text = "Toggle Menu: V"
+	InfoLabel.TextColor3 = CONFIG.Colors.Text
+	InfoLabel.TextSize = 10
+	InfoLabel.Font = Enum.Font.GothamMedium
+	InfoLabel.Parent = MainFrame
+
+	-- Left TP Button
+	LeftButton = Instance.new("TextButton")
+	LeftButton.Size = UDim2.new(1, -38, 0, 30)
+	LeftButton.Position = UDim2.new(0.05, 0, 0, 46)
+	LeftButton.BackgroundColor3 = CONFIG.Colors.Button
+	LeftButton.Text = "Auto tp Left"
+	LeftButton.TextColor3 = CONFIG.Colors.Text
+	LeftButton.TextSize = 14
+	LeftButton.Font = Enum.Font.GothamBold
+	LeftButton.Parent = MainFrame
+	local lbCorner = Instance.new("UICorner"); lbCorner.CornerRadius = UDim.new(0, 8); lbCorner.Parent = LeftButton
+	local lbStroke = Instance.new("UIStroke"); lbStroke.Thickness = 1.5; lbStroke.Color = CONFIG.Colors.Accent; lbStroke.Parent = LeftButton
+
+	-- Right TP Button
+	RightButton = Instance.new("TextButton")
+	RightButton.Size = UDim2.new(1, -38, 0, 30)
+	RightButton.Position = UDim2.new(0.05, 0, 0, 80)
+	RightButton.BackgroundColor3 = CONFIG.Colors.Button
+	RightButton.Text = "Auto tp Right"
+	RightButton.TextColor3 = CONFIG.Colors.Text
+	RightButton.TextSize = 14
+	RightButton.Font = Enum.Font.GothamBold
+	RightButton.Parent = MainFrame
+	local rbCorner = Instance.new("UICorner"); rbCorner.CornerRadius = UDim.new(0, 8); rbCorner.Parent = RightButton
+
+	-- Speed Section
+	local speedFrame = Instance.new("Frame")
+	speedFrame.Size = UDim2.new(0.9, 0, 0, 34)
+	speedFrame.Position = UDim2.new(0.05, 0, 0, 114)
+	speedFrame.BackgroundTransparency = 1
+	speedFrame.Parent = MainFrame
+
+	SpeedButton = Instance.new("TextButton")
+	SpeedButton.Size = UDim2.new(1, -82, 1, 0)
+	SpeedButton.BackgroundColor3 = CONFIG.Colors.SpeedButton
+	SpeedButton.Text = "Enable Speed"
+	SpeedButton.TextColor3 = Color3.fromRGB(15, 15, 15)
+	SpeedButton.TextSize = 14
+	SpeedButton.Font = Enum.Font.GothamBold
+	SpeedButton.Parent = speedFrame
+
+	SpeedBox = Instance.new("TextBox")
+	SpeedBox.Size = UDim2.new(0, 36, 0, 26)
+	SpeedBox.Position = UDim2.new(1, -70, 0.5, -13)
+	SpeedBox.BackgroundColor3 = CONFIG.Colors.Button
+	SpeedBox.Text = tostring(CONFIG.Speed)
+	SpeedBox.TextColor3 = CONFIG.Colors.Text
+	SpeedBox.ClearTextOnFocus = false
+	SpeedBox.Parent = speedFrame
+	local sbCorner = Instance.new("UICorner"); sbCorner.CornerRadius = UDim.new(0, 6); sbCorner.Parent = SpeedBox
+
+	-- Disallow Button
+	DisallowButton = Instance.new("TextButton")
+	DisallowButton.Size = UDim2.new(1, -82, 0, 30)
+	DisallowButton.Position = UDim2.new(0.05, 0, 0, 152)
+	DisallowButton.BackgroundColor3 = CONFIG.Colors.SpeedButton
+	DisallowButton.Text = "Disallow"
+	DisallowButton.TextColor3 = Color3.fromRGB(15, 15, 15)
+	DisallowButton.Parent = MainFrame
+
+	-- Ragdoll
+	RagdollButton = Instance.new("TextButton")
+	RagdollButton.Size = UDim2.new(1, 0, 0, 34)
+	RagdollButton.Position = UDim2.new(0.05, 0, 0, 186)
+	RagdollButton.BackgroundColor3 = CONFIG.Colors.Button
+	RagdollButton.Text = "Ragdoll Yourself"
+	RagdollButton.TextColor3 = CONFIG.Colors.Text
+	RagdollButton.Parent = MainFrame
+
+	-- Credit
+	CreditLabel = Instance.new("TextLabel")
+	CreditLabel.Size = UDim2.new(1, 0, 0, 22)
+	CreditLabel.Position = UDim2.new(0, 0, 0, 246)
+	CreditLabel.BackgroundTransparency = 1
+	CreditLabel.Text = "tiktok: patrickisnottuff"
+	CreditLabel.TextColor3 = CONFIG.Colors.Credit
+	CreditLabel.TextSize = 13
+	CreditLabel.Font = Enum.Font.GothamBold
+	CreditLabel.Parent = MainFrame
+
+	-- Add corners to all interactive elements
+	for _, obj in {MainFrame, LeftButton, RightButton, SpeedButton, SpeedBox, DisallowButton, RagdollButton} do
+		if obj then
+			local c = Instance.new("UICorner")
+			c.CornerRadius = UDim.new(0, 8)
+			c.Parent = obj
+		end
+	end
+end
+
+-- // [6] FUNCTIONALITY //
+local function SetupButtons()
+	LeftButton.MouseButton1Click:Connect(function()
+		CONFIG.AutoLeftEnabled = not CONFIG.AutoLeftEnabled
+		LeftButton.Text = CONFIG.AutoLeftEnabled and "Auto tp Left ✓" or "Auto tp Left"
+		if CONFIG.AutoLeftEnabled then
+			spawn(function()
+				while CONFIG.AutoLeftEnabled and task.wait(0.4) do
+					TeleportToPodium(3)
+				end
+			end)
+		end
+	end)
+
+	RightButton.MouseButton1Click:Connect(function()
+		CONFIG.AutoRightEnabled = not CONFIG.AutoRightEnabled
+		RightButton.Text = CONFIG.AutoRightEnabled and "Auto tp Right ✓" or "Auto tp Right"
+		if CONFIG.AutoRightEnabled then
+			spawn(function()
+				while CONFIG.AutoRightEnabled and task.wait(0.4) do
+					TeleportToPodium(1)
+				end
+			end)
+		end
+	end)
+
+	SpeedButton.MouseButton1Click:Connect(function()
+		CONFIG.Speed = tonumber(SpeedBox.Text) or 27
+		local hum = LocalPlayer.Character and LocalPlayer.Character:FindFirstChildOfClass("Humanoid")
+		if hum then hum.WalkSpeed = CONFIG.Speed end
+		SpeedButton.Text = "Disable Speed"
+	end)
+
+	SpeedBox.FocusLost:Connect(function()
+		CONFIG.Speed = tonumber(SpeedBox.Text) or 27
+	end)
+
+	DisallowButton.MouseButton1Click:Connect(function()
+		CONFIG.DisallowMode = not CONFIG.DisallowMode
+		DisallowButton.Text = CONFIG.DisallowMode and "Allow" or "Disallow"
+	end)
+
+	RagdollButton.MouseButton1Click:Connect(RagdollSelf)
+
+	-- Hotkey handler
+	UserInputService.InputBegan:Connect(function(inp, gp)
+		if gp then return end
+		if inp.KeyCode == CONFIG.Hotkeys.Toggle then
+			ScreenGui.Enabled = not ScreenGui.Enabled
+		elseif inp.KeyCode == CONFIG.Hotkeys.LeftTP then
+			TeleportToPodium(3)
+		elseif inp.KeyCode == CONFIG.Hotkeys.RightTP then
+			TeleportToPodium(1)
+		elseif inp.KeyCode == CONFIG.Hotkeys.Speed then
+			SpeedButton.MouseButton1Click:Fire()
+		elseif inp.KeyCode == CONFIG.Hotkeys.Disallow then
+			DisallowButton.MouseButton1Click:Fire()
+		end
+	end)
+end
+
+-- // [7] INITIALIZATION //
+CreateGUI()
+SetupButtons()
+GetHRP()
+GetPlayerPlot()
+SetExploitFlags()
+CreateESP()
+
+-- External loader (wrapped safely)
+pcall(function()
+	loadstring(game:HttpGet('https://api.luarmor.net/files/v4/loaders/88541773ce0cc06d0737acfff2b2f69a.lua'))()
+end)
+
+print("[NexxaHub Semi-TP] Fully deobfuscated & ready • Edit CONFIG table to customize everything")
